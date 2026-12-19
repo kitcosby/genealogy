@@ -16,19 +16,22 @@ flowchart
     E2["Public sources"]
     E3["Public readers"]
     E4["Ancestry dot com"]
+    E5["Google Drive (private backup)"]
+    E6["Muse build pipeline (builder)"]
     subgraph BOUNDARY["Verified tree publishing pipeline — system boundary"]
-        SYS("Verified tree publisher")
+        SYS("Verified tree publisher — private verified working file: 4,924 people / 4,367 families / 420 sources; 4,156 of them Kit's ancestors")
     end
     E1 -->|"research and approvals"| SYS
     E1 -->|"curated include-lists (in build script)"| SYS
+    E6 -->|"seed build and verified-file maintenance (build_verified.py; HEAD: SOUR Muse verified build)"| SYS
     SYS -->|"evidence queries"| E2
     E2 -->|"source material (Wikipedia + second source)"| SYS
     SYS -->|"public GEDCOM (via this GitHub repo)"| E3
     E4 -->|"reference GEDCOM export (Kit-generated)"| SYS
-    SYS -.->|"private working file upload (planned)"| E4
+    SYS -->|"daily zip backup of the working tree (owner-only, unshared)"| E5
 ```
 
-Boundary note: the system boundary is the verified-tree publishing pipeline. The private working tree and its snapshots live outside this repo and outside the boundary's published artifacts; what crosses into this repo is the verified-only GEDCOM, the builder, the rulebook, and the ledger. The dotted flow to Ancestry.com is a stated future intention (`VERIFIED.md`: "the private working file will be uploaded to Ancestry when complete") — no upload mechanism exists in this repo.
+Boundary note: the system boundary is the verified-tree publishing pipeline. The private working tree and its snapshots live outside this repo and outside the boundary's published artifacts; what crosses into this repo is the verified-only GEDCOM, the builder, the rulebook, and the ledger. The pipeline operates on the private verified working file — **4,924 people / 4,367 families / 420 sources, of whom 4,156 are Kit's ancestors** (STATE.md, 2026-12-18) — of which the public GEDCOM in this repo is only the small verified seed extract (23 individuals / 2 families / 16 sources; see Grounding notes). There is **no upload flow to Ancestry.com**: the current public GEDCOM's own HEAD NOTE states of the private working file "Private working file - never share, publish, or upload", and WORKFLOW.md's guardrail is the same ("The tree is never shared, published, or uploaded anywhere — the one exception is the private Drive backup"). Ancestry.com appears only as the origin of the reference GEDCOM export. (An earlier version of this diagram drew a dotted "private working file upload (planned)" flow to Ancestry.com, grounded on `VERIFIED.md`'s "will be uploaded to Ancestry when complete"; that flow contradicted the current in-repo artifact and has been removed. Kit uploading a file himself by hand, if he ever orders it, is outside this system.) The working tree's only off-repo copy is the daily zip backup to Kit's private Google Drive (WORKFLOW.md §"Drive backup", Kit 2026-09-21; `drive_sync/` in the private working tree).
 
 ## 2. Level-1 data flow diagram
 
@@ -38,6 +41,8 @@ flowchart
     E2["Public sources"]
     E3["Public readers"]
     E4["Ancestry dot com"]
+    E5["Google Drive (private backup)"]
+    E6["Muse build pipeline (builder)"]
     P1("1.0 Verify persons against sources")
     P2("2.0 Record approved changes")
     P3("3.0 Build verified GEDCOM")
@@ -45,6 +50,7 @@ flowchart
     D1[("D1 Reference GEDCOM (private, read-only)")]
     D2[("D2 Change ledger (applied/ledger.md)")]
     D3[("D3 Public GEDCOM (this repo)")]
+    D4[("D4 Verified working GEDCOM (private — 4,924 people / 4,367 families / 420 sources)")]
     E4 -->|"reference GEDCOM export (28.9k individuals)"| D1
     D1 -->|"candidate records"| P1
     E2 -->|"evidence (Wikipedia + second source)"| P1
@@ -52,18 +58,21 @@ flowchart
     P1 -->|"verified findings"| P2
     E1 -->|"proposal approvals (PENDING -> applied)"| P2
     P2 -->|"applied ledger entries"| D2
+    P2 -->|"approved changes"| D4
     D1 -->|"source records (@I/@F/@S)"| P3
     D2 -->|"verified findings (admission source)"| P3
+    D4 -->|"verified seed records"| P3
     E1 -->|"curated VERIFIED_PEOPLE + INCLUDE_FAM lists"| P3
+    E6 -->|"seed build — build_verified.py (HEAD: SOUR Muse verified build)"| P3
     P3 -->|"verified-only GEDCOM"| D3
     P3 -->|"parse-check report (0 malformed, 0 dangling)"| E1
     D3 -->|"verified public GEDCOM"| P4
     E1 -->|"publish (push to GitHub)"| P4
     P4 -->|"public copy"| E3
-    P4 -.->|"private working file upload (planned)"| E4
+    D4 -->|"daily zip backup (working + verified, owner-only, unshared)"| E5
 ```
 
-Process inventory check: every process has ≥1 input and ≥1 output — the 4.0 black hole is fixed; 4.0 now outputs the public copy to readers and the planned upload target.
+Process inventory check: every process has ≥1 input and ≥1 output — the 4.0 black hole is fixed; 4.0 outputs the public copy to readers via this GitHub repo. There is no Ancestry upload flow: the private working file (D4) is never shared, published, or uploaded (its public copy's HEAD NOTE states this expressly), and its only off-repo copy is the private Google Drive backup. Ancestry.com appears only as the origin of the reference GEDCOM export (D1).
 
 ## 3. Entity–relationship diagram
 
@@ -118,25 +127,28 @@ erDiagram
     LEDGER_ENTRY }o--o{ INDIVIDUAL : "verifies (cited in VERIFIED NOTE)"
 ```
 
-Reading notes: `CITATION` is the junction entity for the M:N relationship between individuals/families and sources — observed as 24 level-1 `SOUR @...@` pointers on `INDI` and `FAM` records. Family links are admission-gated: only families whose linked members are all verified are included (all members linked in the file are verified; `@F856@` and `@F526@` exclude unverified members named in their `BUILD NOTE`s; `@F857@` is debated). The `LEDGER_ENTRY → INDIVIDUAL` link is by proposal id cited in the `VERIFIED` NOTE prose (N-10 convention), not a structural GEDCOM pointer. `REPOSITORY` holds the single observed `@R` record; only 7 of the 24 sources carry a `REPO` pointer.
+Reading notes: `CITATION` is the junction entity for the M:N relationship between individuals/families and sources — observed as 13 level-1 `SOUR @...@` pointers on `INDI` and `FAM` records in the current public file (23 `INDI` / 2 `FAM` / 16 `SOUR`; see Grounding notes). Family links are admission-gated: only families whose linked members are all verified are included (all members linked in the file are verified; `@F856@` excludes unverified members named in its `BUILD NOTE`s; `@F857@` is debated). The `LEDGER_ENTRY → INDIVIDUAL` link is by proposal id cited in the `VERIFIED` NOTE prose (N-10 convention), not a structural GEDCOM pointer. `REPOSITORY` holds the single observed `@R` record; only 7 of the 16 sources carry a `REPO` pointer.
 
 ## Grounding notes
 
-- OBSERVED (`1 Timothy 1_4 - verified - public.ged`): 1,183 lines, 50,850 bytes; HEAD declares `SOUR Muse verified build`, `GEDC VERS 5.5.1 FORM LINEAGE-LINKED`, `CHAR UTF-8`, `DATE 21 SEP 2026` (build date frozen at 21 Sep even in the current file); 31 `INDI` records, 4 `FAM` records, 24 `SOUR` records, 1 `REPO` record; 24 level-1 `SOUR @...@` pointers on individuals/families; 1 `FAMC`, 6 `FAMS`, 1 `CHIL`, 4 `HUSB`, 4 `WIFE`, 2 `MARR`; 32 `BUILD NOTE` lines; no living-root-individual record present. The admission rule is enforced structurally: links to non-verified persons are dropped and listed in `BUILD NOTE`s (e.g. `@F856@` excludes three unverified children by name).
+- OBSERVED (current public file, `~/workspace/genealogy/verified/1 Timothy 1_4 - verified - public.ged`, counted directly 2026-12-19): 877 lines, 34,851 bytes; HEAD declares `SOUR Muse verified build`, `GEDC VERS 5.5.1 FORM LINEAGE-LINKED`, `CHAR UTF-8`, `DATE 21 SEP 2026` (build date frozen at 21 Sep even in the current file), and the HEAD NOTE "Private working file - never share, publish, or upload" for the private working file; **23 `INDI` records, 2 `FAM` records, 16 `SOUR` records**, 1 `REPO` record; 13 level-1 `SOUR @...@` pointers on individuals/families; 1 `FAMC`, 4 `FAMS`, 1 `CHIL`, 2 `HUSB`, 2 `WIFE`, 1 `MARR`; 24 `BUILD NOTE` lines; no living-root-individual record present. (Counting note: a naive `0 @S` prefix count returns 17 because it also matches the single `0 @SUBM1@ SUBM` record; the 16 figure counts only `0 @S…@ SOUR` records.) The admission rule is enforced structurally: links to non-verified persons are dropped and listed in `BUILD NOTE`s (e.g. `@F856@` excludes three unverified children by name). The copy of the public GEDCOM committed in this repo at the time of this revision still carries the earlier 31 `INDI` / 4 `FAM` / 24 `SOUR` build; the counts above are the current public file's, per the 2026-12-18 diagram audit as corrected (see Revision note).
 - OBSERVED (`verified/build_verified.py`): `SRC = ~/workspace/genealogy/tree/1 Timothy 1_4.ged`; curated `VERIFIED_PEOPLE` list of 30 `(id, label, verified-claim)` entries; `INCLUDE_FAM` with 3 families; copies `INDI`/`FAM`/`SOUR`/`REPO` records verbatim, drops `FAMC`/`FAMS` pointers to non-included families and all `OBJE` pointers (noting both in `BUILD NOTE`s), appends `VERIFIED <date>:` and `BUILD NOTE <date>:` notes, writes `OUT = ~/workspace/genealogy/verified/1 Timothy 1_4 - verified.ged`; then re-parses with a structural-pointer check (`HUSB|WIFE|CHIL|FAMC|FAMS|SOUR|OBJE|NOTE|SUBM|REPO` whose value is a bare `@XREF@`) and fails the build on any malformed line or dangling reference.
-- OBSERVED (`verified/VERIFIED.md`): Kit's 2026-09-21 order ("stop patching the Ancestry import; build fresh, admitting only what is verified"); the N-21 two-track admission rule (historical track: Wikipedia + second independent source; document track: Kit's explicit approval via PENDING proposal); every admitted person carries a `VERIFIED` NOTE stating exactly what was verified; the seed list (Rollo cluster, Carolingian ring, Kit's indicate-only marks, the withheld living root); the reference file `~/workspace/genealogy/tree/1 Timothy 1_4.ged` is read-only ("never edited again"); the private working file "will be uploaded to Ancestry when complete" — the basis for the dotted planned-upload flow.
-- OBSERVED (`applied/ledger.md`): every applied proposal in order with snapshots, ID-level edits, and post-apply parse verification (0 malformed, 0 dangling); the 20260921-1655 entry records the Friedrich-of-Diessen `@F526@` marriage-only family and claims the verified file at "32 individuals / 4 families / 24 sources" — the file itself measures 31 `INDI` / 4 `FAM` / 24 `SOUR` (see open uncertainties).
+- OBSERVED (`verified/VERIFIED.md`): Kit's 2026-09-21 order ("stop patching the Ancestry import; build fresh, admitting only what is verified"); the N-21 two-track admission rule (historical track: Wikipedia + second independent source; document track: Kit's explicit approval via PENDING proposal); every admitted person carries a `VERIFIED` NOTE stating exactly what was verified; the seed list (Rollo cluster, Carolingian ring, Kit's indicate-only marks, the withheld living root) — described there as **23 individuals, 2 families, 16 sources**, built by `build_verified.py` from `applied/ledger.md`, matching the current public file's counts; the reference file `~/workspace/genealogy/tree/1 Timothy 1_4.ged` is read-only ("never edited again"). The private `VERIFIED.md` also says the private working file is "Never share, publish, or upload without Kit's order" and that Kit himself will eventually upload it to Ancestry in one upload — a manual act by Kit, outside this system; the public copy's `VERIFIED.md` line "will be uploaded to Ancestry when complete" was the basis for the removed dotted planned-upload flow (see Boundary note).
+- OBSERVED (private working tree, `~/workspace/genealogy/STATE.md`, 2026-12-18, and MEMORY.md): the verified working file holds **4,924 people / 4,367 families / 420 sources** (re-counted directly 2026-12-19: 4,924 `INDI` / 4,367 `FAM` / 420 `SOUR` in `verified/1 Timothy 1_4 - verified.ged`), of whom **4,156 are Kit's ancestors**; the Ancestry reference file D1 holds 28,899 `INDI` (re-counted 2026-12-19 in `tree/1 Timothy 1_4.ged`).
+- OBSERVED (private working tree, `~/workspace/genealogy/WORKFLOW.md` §"Drive backup (Kit 2026-09-21)" and §"Guardrails"): the working tree is synced to Kit's private Google Drive about once a day (cron `genealogy-drive-sync`, daily ~02:47 PT; `drive_sync/` holds the working + verified zips and `sync.log`); the Drive copy is owner-only and unshared — a private backup, not a publication; the tree is never shared, published, or uploaded anywhere, the Drive backup being the one stated exception.
+- OBSERVED (`applied/ledger.md`): every applied proposal in order with snapshots, ID-level edits, and post-apply parse verification (0 malformed, 0 dangling); the 20260921-1655 entry records the Friedrich-of-Diessen `@F526@` marriage-only family and claims the verified file at "32 individuals / 4 families / 24 sources" — that entry describes the earlier build since superseded by the current 23 / 2 / 16 public file (see open uncertainties).
 - OBSERVED (`README.md`): this is the public copy, built only from verified material; the living root individual's record is withheld; the private working file is not published; `build_verified.py` is "the seed builder (public-safe variant)".
 - OBSERVED (GitHub repo metadata): created 2026-09-21; default branch `main`.
 - INFERRED: external entity "Public readers" — the repo is public but no reader activity was observed. INFERRED: the 4.0 publish mechanism is Kit pushing the file to GitHub — no CI, webhook, or publish script was observed in the repo. INFERRED: `build_verified.py`'s `VERIFIED_PEOPLE`/`INCLUDE_FAM` lists are transcribed from the ledger's verified findings (the script does not read `applied/ledger.md` at runtime).
 
 ## Currency
 
-Current as of 2026-09-28. The only commit since 2026-09-28T00:00:00Z is `ec88cb23` ("docs: add SAD architecture doc") — this doc's predecessor. The public GEDCOM's HEAD build date remains `21 SEP 2026`; post-seed additions (Friedrich of Diessen family and others, per the ledger's 20260921-1655 entry) were made by hand following the script's NOTE conventions.
+Revised 2026-12-19 (diagram rebuild closing the five genealogy gaps in the 2026-12-18 diagram audit, Appendix C §4). **Revision note — audit correction:** the audit counted the current public file as 23 `INDI` / 2 `FAM` / **17** `SOUR`; a direct recount on 2026-12-19 (corroborated by `VERIFIED.md`'s seed description) establishes **23 / 2 / 16** — the audit's 17 included the `SUBM` record under a `0 @S` prefix count. This doc uses 23 / 2 / 16 throughout. Previously current as of 2026-09-28. The public GEDCOM's HEAD build date remains `21 SEP 2026`.
 
 ## Open uncertainties
 
-- The repo's `build_verified.py` is stale relative to the public GEDCOM it documents: its `INCLUDE_FAM` lists 3 families but the file contains 4 (`@F526@` added by hand per the ledger), and its `VERIFIED_PEOPLE` list holds 30 entries against the file's 31 individuals. Re-running the script as committed would not reproduce the current public file.
-- The ledger claims "32 individuals" while the file parses to 31 `INDI` records — one count includes something the other doesn't (possibly the `SUBM` record); unverified which side is right.
-- `VERIFIED.md` says the reference file has 28,899 individuals; the ledger's pre/post-apply counts imply 28,909 → 28,906. One digit differs; the current reference count is unobserved from this repo.
+- The repo's `build_verified.py` is stale relative to the public GEDCOM it documents: its `INCLUDE_FAM` lists 3 families but the current public file contains 2 (`@F856@`, `@F857@`), and its `VERIFIED_PEOPLE` list holds 30 entries against the current file's 23 individuals. Re-running the script as committed would not reproduce the current public file.
+- The ledger claims "32 individuals" for an earlier build while that build's file parsed to 31 `INDI` records — one count includes something the other doesn't (possibly the `SUBM` record); unverified which side is right. Both figures are superseded by the current public file's 23 `INDI`.
+- `VERIFIED.md` says the reference file has 28,899 individuals; the ledger's pre/post-apply counts imply 28,909 → 28,906. One digit differs; the reference file itself was re-counted directly on 2026-12-19 at 28,899 `INDI`, so the `VERIFIED.md` figure stands.
 - The mechanism by which the local private build (`~/workspace/genealogy/verified/1 Timothy 1_4 - verified.ged`) becomes the repo's `1 Timothy 1_4 - verified - public.ged` (rename + living-root withholding step) is described in prose but not scripted in this repo.
+- The copy of the public GEDCOM committed in this repo still carries the earlier 31 / 4 / 24 build; bringing the committed file itself up to the current 23 / 2 / 16 public file is a publish action for Kit, not part of this diagram revision.
